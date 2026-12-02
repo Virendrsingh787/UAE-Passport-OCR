@@ -4,14 +4,15 @@ import json
 import tempfile
 import sys
 import html
+import traceback
 
 from pathlib import Path
+
 
 # ==========================================
 # PROJECT IMPORTS
 # ==========================================
 
-# Add project root to Python path
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
@@ -179,6 +180,12 @@ if uploaded_file:
         except Exception as error:
 
             st.error(f"Processing failed: {error}")
+
+            # Display complete traceback in the Streamlit app
+            st.exception(error)
+
+            # Print traceback in Streamlit Cloud logs
+            traceback.print_exc()
 
         finally:
 
