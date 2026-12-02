@@ -1,10 +1,14 @@
 
 from pathlib import Path
+from functools import lru_cache
 from paddleocr import PaddleOCR
 
 
+@lru_cache(maxsize=1)
 def create_ocr_engine():
-    """Initialize PaddleOCR."""
+    """Initialize PaddleOCR only once and reuse the instance."""
+
+    print("Initializing PaddleOCR engine...")
 
     return PaddleOCR(
         lang="en",
