@@ -11,3 +11,5 @@ python-docx
 numpy
 pandas
 python-dotenv
+paddlepaddle==3.2.0
+paddleocr==3.7.0
