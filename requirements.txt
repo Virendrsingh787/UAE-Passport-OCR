@@ -1,0 +1,13 @@
+
+fastapi
+uvicorn[standard]
+streamlit
+python-multipart
+pydantic
+opencv-python
+pillow
+pymupdf
+python-docx
+numpy
+pandas
+python-dotenv
