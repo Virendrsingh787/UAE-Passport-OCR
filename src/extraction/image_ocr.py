@@ -1,25 +1,30 @@
 
 from pathlib import Path
 from functools import lru_cache
+
 from paddleocr import PaddleOCR
 
 
 @lru_cache(maxsize=1)
 def create_ocr_engine():
-    """Initialize PaddleOCR only once and reuse the instance."""
+    """Initialize PaddleOCR once, using CPU without MKL-DNN."""
 
     print("Initializing PaddleOCR engine...")
 
     return PaddleOCR(
-        lang="en",
-        use_doc_orientation_classify=False,
-        use_doc_unwarping=False,
-        use_textline_orientation=False
-    )
+    device="cpu",
+    text_detection_model_name="PP-OCRv5_mobile_det",
+    text_recognition_model_name="en_PP-OCRv5_mobile_rec",
+    enable_mkldnn=False,
+    cpu_threads=2,
+    use_doc_orientation_classify=False,
+    use_doc_unwarping=False,
+    use_textline_orientation=False
+)
 
 
 def extract_text_from_image(image_path: str, ocr=None) -> str:
-    """Extract text from an image."""
+    """Extract text from an image file."""
 
     image_path = Path(image_path)
 
@@ -38,6 +43,9 @@ def extract_text_from_image(image_path: str, ocr=None) -> str:
 
     for result in results:
         data = result.json
+        if callable(data):
+            data = data()
+
         page_data = data.get("res", data)
         extracted_text.extend(page_data.get("rec_texts", []))
 
@@ -45,7 +53,7 @@ def extract_text_from_image(image_path: str, ocr=None) -> str:
 
 
 def extract_text_from_image_bytes(image_bytes: bytes, ocr=None) -> str:
-    """Extract text from image bytes using PaddleOCR."""
+    """Extract text from image bytes."""
 
     import cv2
     import numpy as np
@@ -65,6 +73,9 @@ def extract_text_from_image_bytes(image_bytes: bytes, ocr=None) -> str:
 
     for result in results:
         data = result.json
+        if callable(data):
+            data = data()
+
         page_data = data.get("res", data)
         extracted_text.extend(page_data.get("rec_texts", []))
 

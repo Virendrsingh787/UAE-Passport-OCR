@@ -1,3 +1,4 @@
+
 from pydantic import BaseModel
 from typing import Optional
 
@@ -12,3 +13,4 @@ class PassportSchema(BaseModel):
     place_of_birth: Optional[str] = None
     date_of_issue: Optional[str] = None
     date_of_expiry: Optional[str] = None
+    issuing_authority: Optional[str] = None

@@ -3,25 +3,42 @@ import re
 from datetime import datetime
 
 
+def parse_passport_date(value: str):
+    """Convert passport date text into a datetime object."""
+
+    if not value:
+        return None
+
+    try:
+        return datetime.strptime(
+            value.strip().upper(), "%d %b %Y"
+        )
+    except ValueError:
+        return None
+
+
 def validate_passport_fields(fields: dict) -> dict:
     """Validate extracted passport information."""
 
     errors = []
 
-    # Passport number
+    # Passport number validation
     passport_number = fields.get("passport_number")
+
     if passport_number and not re.fullmatch(
         r"[A-Z0-9]{6,9}", passport_number.upper()
     ):
         errors.append("Invalid passport number format.")
 
-    # Gender
+    # Gender validation
     gender = fields.get("gender")
+
     if gender and gender.upper() not in {"M", "F", "X"}:
         errors.append("Invalid gender value.")
 
-    # Nationality
+    # Nationality validation
     nationality = fields.get("nationality")
+
     if nationality and not re.fullmatch(
         r"[A-Z]{3}", nationality.upper()
     ):
@@ -40,23 +57,29 @@ def validate_passport_fields(fields: dict) -> dict:
         value = fields.get(field)
 
         if value:
-            try:
-                parsed_dates[field] = datetime.strptime(
-                    value, "%d-%m-%Y"
-                )
-            except ValueError:
-                errors.append(f"Invalid date format: {field}")
+            parsed_date = parse_passport_date(value)
 
-    # Date consistency
+            if parsed_date:
+                parsed_dates[field] = parsed_date
+            else:
+                errors.append(
+                    f"Invalid date format: {field}"
+                )
+
+    # Date consistency validation
     dob = parsed_dates.get("date_of_birth")
     issue = parsed_dates.get("date_of_issue")
     expiry = parsed_dates.get("date_of_expiry")
 
     if dob and issue and dob >= issue:
-        errors.append("Date of birth must be before issue date.")
+        errors.append(
+            "Date of birth must be before issue date."
+        )
 
     if issue and expiry and expiry <= issue:
-        errors.append("Expiry date must be after issue date.")
+        errors.append(
+            "Expiry date must be after issue date."
+        )
 
     return {
         "valid": len(errors) == 0,
@@ -65,9 +88,7 @@ def validate_passport_fields(fields: dict) -> dict:
 
 
 def compare_passport_with_mrz(fields: dict, mrz: dict) -> dict:
-    """Compare passport fields with corresponding MRZ values."""
-
-    from datetime import datetime
+    """Compare extracted passport fields with MRZ information."""
 
     if not mrz.get("mrz_found"):
         return {
@@ -77,44 +98,46 @@ def compare_passport_with_mrz(fields: dict, mrz: dict) -> dict:
             "mismatches": {}
         }
 
+    # Safely normalize text values
     comparisons = {
         "passport_number": (
-            fields.get("passport_number", "").upper(),
-            mrz.get("passport_number", "").upper()
+            str(fields.get("passport_number") or "").upper(),
+            str(mrz.get("passport_number") or "").upper()
         ),
         "nationality": (
-            fields.get("nationality", "").upper(),
-            mrz.get("nationality", "").upper()
+            str(fields.get("nationality") or "").upper(),
+            str(mrz.get("nationality") or "").upper()
         ),
         "gender": (
-            fields.get("gender", "").upper(),
-            mrz.get("gender", "").upper()
+            str(fields.get("gender") or "").upper(),
+            str(mrz.get("gender") or "").upper()
         )
     }
 
-    # Convert normal DOB into MRZ YYMMDD format
+    # Convert normal passport dates into MRZ YYMMDD format
     for field, mrz_field in [
         ("date_of_birth", "date_of_birth"),
         ("date_of_expiry", "expiry_date")
     ]:
-        normal_date = fields.get(field)
+
+        normal_date = parse_passport_date(
+            fields.get(field)
+        )
 
         if normal_date:
-            try:
-                normal_date = datetime.strptime(
-                    normal_date, "%d-%m-%Y"
-                ).strftime("%y%m%d")
-            except ValueError:
-                normal_date = ""
+            normal_date = normal_date.strftime("%y%m%d")
+        else:
+            normal_date = ""
 
         comparisons[field] = (
-            normal_date or "",
-            mrz.get(mrz_field, "")
+            normal_date,
+            str(mrz.get(mrz_field) or "")
         )
 
     matches = {}
     mismatches = {}
 
+    # Compare passport information with MRZ
     for field, (normal_value, mrz_value) in comparisons.items():
 
         if not normal_value or not mrz_value:
