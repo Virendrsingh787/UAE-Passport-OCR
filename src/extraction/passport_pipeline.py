@@ -2,6 +2,7 @@
 from src.extraction.document_extractor import extract_document_text
 from src.extraction.field_extractor import extract_passport_fields
 from src.extraction.mrz_extractor import extract_mrz
+from src.extraction.mrz_ocr import recognize_mrz
 
 from src.validation.field_validation import (
     validate_passport_fields,
@@ -13,39 +14,65 @@ from src.schemas.passport_schema import PassportSchema
 
 
 def process_passport(file_path: str) -> dict:
-    """Complete passport extraction and validation pipeline."""
 
-    # 1. Extract text from uploaded document
+    # 1. Extract document text
     text = extract_document_text(file_path)
 
     # 2. Extract passport fields
     fields = extract_passport_fields(text)
 
-    # 3. Convert fields into structured Pydantic data
+    # 3. Create structured data
     structured_passport = PassportSchema(**fields)
 
-    # 4. Extract MRZ information
+    # 4. Extract MRZ
     mrz = extract_mrz(text)
 
-    # 5. Validate passport fields
-    field_validation = validate_passport_fields(fields)
-
-    # 6. Validate MRZ check digits
     mrz_validation = None
 
-    if mrz["mrz_found"]:
-        mrz_validation = validate_td3_mrz(
-            mrz["line1"],
-            mrz["line2"]
-        )
+    if mrz.get("mrz_found"):
+        try:
+            mrz_validation = validate_td3_mrz(
+                mrz["line1"],
+                mrz["line2"]
+            )
+        except ValueError:
+            mrz_validation = {"valid": False, "checks": {}}
 
-    # 7. Compare passport fields with MRZ information
+    # 5. MRZ fallback if normal recognition fails
+    if not mrz.get("mrz_found") or not (
+        mrz_validation and mrz_validation.get("valid")
+    ):
+
+        fallback_mrz = recognize_mrz(file_path)
+
+        if fallback_mrz.get("mrz_found"):
+
+            mrz = fallback_mrz
+
+            mrz_validation = validate_td3_mrz(
+                mrz["line1"],
+                mrz["line2"]
+            )
+
+    # 6. Validate passport fields
+    field_validation = validate_passport_fields(fields)
+
+    # 7. Compare passport and MRZ
     mrz_comparison = compare_passport_with_mrz(
         fields,
         mrz
     )
 
-    # 8. Return complete results
+    if mrz_comparison.get("compared"):
+        mrz_comparison["valid"] = (
+            mrz_comparison["valid"]
+            and bool(
+                mrz_validation
+                and mrz_validation.get("valid")
+            )
+        )
+
+    # 8. Return final output
     return {
         "extracted_text": text,
         "passport_fields": fields,

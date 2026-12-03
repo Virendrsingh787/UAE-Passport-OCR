@@ -52,16 +52,51 @@ def extract_passport_fields(text: str) -> dict:
             break
 
     # 4. Passport number
-    passport_match = re.search(
-        r"\b[A-Z]\d{7,9}\b",
-        clean_text,
-        re.IGNORECASE
+    
+    # 4. Passport number extraction
+    # Support alphanumeric passport numbers
+
+    passport_pattern = (
+        r"(?=[A-Z0-9]*\d)[A-Z0-9]{6,9}"
     )
 
-    if passport_match:
-        fields["passport_number"] = (
-            passport_match.group(0).upper()
+    # First search near the passport number label
+    for index, line in enumerate(lines):
+
+        if re.search(
+            r"Passport\s*(?:No\.?|Number)",
+            line,
+            re.IGNORECASE
+        ):
+
+            for candidate in lines[index + 1:index + 6]:
+
+                candidate = candidate.strip().upper()
+
+                if re.fullmatch(
+                    passport_pattern,
+                    candidate
+                ):
+                    fields["passport_number"] = candidate
+                    break
+
+            if "passport_number" in fields:
+                break
+
+    # Fallback for existing UAE passport layouts
+    if "passport_number" not in fields:
+
+        passport_match = re.search(
+            r"\b[A-Z]\d{7,9}\b",
+            clean_text,
+            re.IGNORECASE
         )
+
+        if passport_match:
+            fields["passport_number"] = (
+                passport_match.group(0).upper()
+            )
+
 
     # 5. Nationality code
     country_code_match = re.search(
