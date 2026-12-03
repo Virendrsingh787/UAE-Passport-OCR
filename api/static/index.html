@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UAE Passport | Data Extraction</title>
+<style>
+  :root {
+    --ink: #14284B; --muted: #5B6B82; --bg: #F5F7FA; --panel: #FFFFFF;
+    --line: #DDE5EF; --card: #F3F6FA; --accent: #14284B; --on-accent: #FFFFFF;
+    --ok: #1F7A5A; --ok-bg: #E8F5EE;
+    --warn: #8A5A0B; --warn-bg: #FFF4DD;
+    --bad: #B42318; --bad-bg: #FDECEA;
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Courier New", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink: #E6EDF7; --muted: #9AA8BD; --bg: #0F1724; --panel: #172234;
+      --line: #2A3A52; --card: #1C2A40; --accent: #7FB0FF; --on-accent: #0F1724;
+      --ok: #4CC38A; --ok-bg: #12352A;
+      --warn: #E5B45A; --warn-bg: #3A2E12;
+      --bad: #F2766B; --bad-bg: #3B1A17;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--font); background: var(--bg); color: var(--ink); line-height: 1.45; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  header, main { max-width: 1280px; margin: 0 auto; padding: 0 24px; }
+  header { padding-top: 28px; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+  h1 { font-size: 28px; letter-spacing: -0.01em; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0; max-width: 60ch; }
+  .toolbar { display: flex; align-items: center; gap: 14px; font-size: 14px; color: var(--muted); }
+  .toolbar label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  main { padding-bottom: 48px; }
+
+  button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); padding: 8px 14px; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; padding: 10px 18px; }
+  button:disabled { opacity: .6; cursor: progress; }
+
+  .drop { display: block; margin-top: 22px; border: 2px dashed var(--line); border-radius: 12px; background: var(--panel); padding: 34px 20px; text-align: center; cursor: pointer; }
+  .drop:hover, .drop.over, .drop:focus-within { border-color: var(--accent); }
+  .drop strong { display: block; font-size: 17px; margin-bottom: 4px; }
+  .drop span { color: var(--muted); font-size: 14px; }
+  .drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-top: 28px; }
+  .step { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .step b { display: block; margin-bottom: 2px; }
+  .step span { color: var(--muted); font-size: 14px; }
+
+  .workspace { display: grid; grid-template-columns: 5fr 7fr; gap: 24px; margin-top: 24px; align-items: start; }
+  @media (max-width: 900px) { .workspace { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+  .panel h2 { font-size: 16px; margin: 0 0 12px; }
+  .preview { width: 100%; max-height: 520px; object-fit: contain; border-radius: 8px; border: 1px solid var(--line); background: var(--card); }
+  iframe.preview { height: 520px; }
+  .nopreview { padding: 36px 12px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 8px; }
+  .filemeta { color: var(--muted); font-size: 13px; margin: 8px 0 14px; overflow-wrap: anywhere; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+  .error { margin-top: 14px; padding: 12px 14px; border-radius: 8px; background: var(--bad-bg); border-left: 5px solid var(--bad); }
+  .placeholder { color: var(--muted); padding: 24px 4px; }
+
+  .verdict { border-radius: 10px; padding: 14px 16px; border-left: 6px solid; margin-bottom: 14px; }
+  .verdict.ok { background: var(--ok-bg); border-color: var(--ok); }
+  .verdict.warn { background: var(--warn-bg); border-color: var(--warn); }
+  .verdict.bad { background: var(--bad-bg); border-color: var(--bad); }
+  .verdict b { display: block; font-size: 17px; }
+  .verdict span { font-size: 14px; }
+
+  .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+  .metric { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .metric small { color: var(--muted); display: block; font-size: 12.5px; }
+  .metric strong { font-size: 20px; }
+
+  .tablist { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 14px; overflow-x: auto; }
+  .tab { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; padding: 8px 14px; color: var(--muted); }
+  .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+
+  .group-title { font-weight: 600; margin: 6px 0 8px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }
+  @media (max-width: 560px) { .grid2, .metrics { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .card.missing { border-style: dashed; background: transparent; }
+  .card.flagged { border-color: var(--warn); background: var(--warn-bg); }
+  .card small { color: var(--muted); font-size: 12.5px; display: block; }
+  .card .val { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+  .card .val.empty { font-weight: 400; font-style: italic; color: var(--muted); }
+  .chip { display: inline-block; margin-top: 6px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .chip.ok { background: var(--ok-bg); color: var(--ok); }
+  .chip.warn { background: var(--warn-bg); color: var(--warn); }
+  .chip.bad { background: var(--bad-bg); color: var(--bad); }
+
+  .checks { list-style: none; margin: 0 0 14px; padding: 0; }
+  .checks li { padding: 4px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; display: block; overflow-x: auto; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+  pre { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow-x: auto; font-family: var(--mono); font-size: 13px; margin: 8px 0; }
+  pre.mrz { font-size: 15px; letter-spacing: .06em; }
+  details { margin-top: 10px; }
+  .note { color: var(--muted); font-size: 13px; margin-top: 16px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>UAE Passport Data Extraction</h1>
+    <p class="sub">Upload a passport photo page to extract the holder details and cross-check them against the machine-readable zone.</p>
+  </div>
+  <div class="toolbar">
+    <label><input type="checkbox" id="maskToggle"> Mask passport number and birth date</label>
+  </div>
+</header>
+
+<main>
+  <label class="drop" id="drop">
+    <input type="file" id="fileInput" accept=".pdf,.png,.jpg,.jpeg,.docx">
+    <strong>Drop a passport document here, or click to choose a file</strong>
+    <span>PDF, PNG, JPG, JPEG or DOCX, up to 10 MB</span>
+  </label>
+  <div class="error" id="fileError" role="alert" hidden></div>
+
+  <div class="steps" id="steps">
+    <div class="step"><b>1. Upload</b><span>Choose a clear image or PDF of the passport photo page.</span></div>
+    <div class="step"><b>2. Extract</b><span>The document is read and the MRZ is located.</span></div>
+    <div class="step"><b>3. Review</b><span>Check the fields, validation results and any warnings.</span></div>
+  </div>
+
+  <div class="workspace" id="workspace" hidden>
+    <section class="panel" aria-label="Document">
+      <h2>Document</h2>
+      <div id="previewBox"></div>
+      <div class="filemeta" id="fileMeta"></div>
+      <div class="actions">
+        <button class="primary" id="extractBtn">Extract passport information</button>
+        <button id="resetBtn">Start over</button>
+      </div>
+      <div class="error" id="apiError" role="alert" hidden></div>
+    </section>
+
+    <section class="panel" aria-label="Results" aria-live="polite">
+      <h2>Results</h2>
+      <div class="placeholder" id="placeholder">Select <b>Extract passport information</b> to see the results here.</div>
+      <div id="results" hidden>
+        <div id="verdict"></div>
+        <div class="metrics" id="metrics"></div>
+        <div class="tablist" role="tablist">
+          <button class="tab" role="tab" data-tab="data" aria-selected="true">Extracted data</button>
+          <button class="tab" role="tab" data-tab="checks" aria-selected="false">Checks</button>
+          <button class="tab" role="tab" data-tab="mrz" aria-selected="false">MRZ</button>
+          <button class="tab" role="tab" data-tab="export" aria-selected="false">Export</button>
+        </div>
+        <div id="tab-data" role="tabpanel"></div>
+        <div id="tab-checks" role="tabpanel" hidden></div>
+        <div id="tab-mrz" role="tabpanel" hidden></div>
+        <div id="tab-export" role="tabpanel" hidden></div>
+        <p class="note">MRZ check-digit validation confirms that the data is internally consistent. It does not establish that a passport is authentic.</p>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+"use strict";
+
+// ---------- Constants ----------
+const MAX_BYTES = 10 * 1024 * 1024;
+const ALLOWED = [".pdf", ".png", ".jpg", ".jpeg", ".docx"];
+const IMAGE_EXT = [".png", ".jpg", ".jpeg"];
+const MONTHS = ["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
+const FIELD_GROUPS = [
+  ["Holder", [["name","Full name"],["gender","Gender"],["date_of_birth","Date of birth"],["nationality","Nationality"],["place_of_birth","Place of birth"]]],
+  ["Document", [["passport_number","Passport number"],["date_of_issue","Date of issue"],["date_of_expiry","Date of expiry"]]],
+];
+const ALL_FIELDS = FIELD_GROUPS.flatMap(g => g[1]);
+const SENSITIVE = ["passport_number", "date_of_birth"];
+const SCAN_TIPS = [
+  "Photograph or scan the photo page flat, with no folds or glare.",
+  "Keep the two lines of < and letters at the bottom fully inside the frame.",
+  "Use a sharp, well-lit image (about 300 DPI for scans).",
+  "Do not crop the edges or rotate the page; straight-on works best.",
+];
+
+// ---------- State ----------
+let currentFile = null;
+let previewUrl = null;
+let result = null;
+
+const $ = (id) => document.getElementById(id);
+
+// ---------- Helpers ----------
+function esc(value) {
+  return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function label(text) { return String(text).replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()); }
+function maskValue(v) {
+  const s = String(v);
+  return s.length <= 4 ? "•".repeat(s.length) : s.slice(0, 2) + "•".repeat(s.length - 4) + s.slice(-2);
+}
+function mkDate(y, m, d) {
+  const dt = new Date(y, m - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d ? dt : null;
+}
+function parseDate(text) {
+  const s = String(text).trim(); let m;
+  if ((m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/))) return mkDate(+m[3], +m[2], +m[1]);
+  if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) return mkDate(+m[1], +m[2], +m[3]);
+  if ((m = s.match(/^(\d{1,2})\s+([A-Za-z]{3,9})\s+(\d{4})$/))) {
+    const mo = MONTHS.indexOf(m[2].slice(0, 3).toLowerCase());
+    return mo >= 0 ? mkDate(+m[3], mo + 1, +m[1]) : null;
+  }
+  if ((m = s.match(/^(\d{2})(\d{2})(\d{2})$/))) return mkDate(+m[1] >= 69 ? 1900 + +m[1] : 2000 + +m[1], +m[2], +m[3]);
+  return null;
+}
+function expiryStatus(value) {
+  const expiry = parseDate(value);
+  if (!expiry) return null;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const days = Math.round((expiry - today) / 86400000);
+  if (days < 0) return [`Expired ${Math.abs(days)} days ago`, "bad"];
+  if (days <= 180) return [`Expires in ${days} days (under 6 months)`, "warn"];
+  return [`Valid for about ${Math.floor(days / 30)} more months`, "ok"];
+}
+function getMrzLines(mrz) {
+  for (const key of ["mrz_lines", "lines", "mrz"]) {
+    const v = mrz[key];
+    if (Array.isArray(v) && v.length) return v.map(String);
+    if (typeof v === "string" && v.trim()) return v.trim().split(/\r?\n/);
+  }
+  for (const keys of [["line1","line2"], ["mrz_line_1","mrz_line_2"], ["line_1","line_2"]]) {
+    const lines = keys.map(k => mrz[k]).filter(Boolean);
+    if (lines.length) return lines.map(String);
+  }
+  return null;
+}
+function mismatchRows(mm) {
+  const rows = [];
+  if (Array.isArray(mm)) {
+    mm.forEach(item => rows.push(item && typeof item === "object"
+      ? Object.fromEntries(Object.entries(item).map(([k, v]) => [label(k), String(v)]))
+      : { Details: String(item) }));
+  } else if (mm && typeof mm === "object") {
+    Object.entries(mm).forEach(([field, detail]) => {
+      if (detail && typeof detail === "object") {
+        rows.push({ Field: label(field), ...Object.fromEntries(Object.entries(detail).map(([k, v]) => [label(k), String(v)])) });
+      } else rows.push({ Field: label(field), Details: String(detail) });
+    });
+  }
+  return rows;
+}
+function collectChecks(r) {
+  const fv = r.field_validation || {}, mv = r.mrz_validation || {}, cmp = r.mrz_comparison || {};
+  const checks = [["Field validation", !!fv.valid]];
+  Object.entries(mv.checks || {}).forEach(([k, v]) => checks.push([label(k), !!v]));
+  if (cmp.compared) checks.push(["Passport fields match MRZ", !!cmp.valid]);
+  return checks;
+}
+function buildVerdict(r) {
+  const mrzFound = !!(r.mrz_data || {}).mrz_found;
+  const failed = collectChecks(r).filter(c => !c[1]).map(c => c[0]);
+  if (!mrzFound) {
+    return failed.length
+      ? ["warn", "Needs review", `${failed.length} check(s) did not pass: ${failed.join(", ")}.`]
+      : ["ok", "Fields extracted", "Field validation passed."];
+  }
+  if (!failed.length && (r.mrz_comparison || {}).compared) return ["ok", "All checks passed",
+    "Field validation, MRZ check digits and the passport-to-MRZ comparison are all consistent."];
+  return ["warn", "Needs review", failed.length
+    ? `${failed.length} check(s) did not pass: ${failed.join(", ")}.`
+    : "The passport-to-MRZ comparison was not available."];
+}
+function fieldCard(text, value, mask, flagged, chip) {
+  if (value === null || value === undefined || value === "")
+    return `<div class="card missing"><small>${esc(text)}</small><div class="val empty">Not detected</div></div>`;
+  const shown = mask ? maskValue(value) : String(value);
+  const chipHtml = chip ? `<div class="chip ${chip[1]}">${esc(chip[0])}</div>` : "";
+  return `<div class="card${flagged ? " flagged" : ""}"><small>${esc(text)}</small><div class="val">${esc(shown)}</div>${chipHtml}</div>`;
+}
+function download(name, mime, content) {
+  const url = URL.createObjectURL(new Blob([content], { type: mime }));
+  const a = document.createElement("a");
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function toCsv(data) {
+  const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  return ["Field,Value", ...ALL_FIELDS.map(([k, l]) => `${q(l)},${q(data[k])}`)].join("\r\n");
+}
+
+// ---------- File selection ----------
+function showFileError(msg) { const el = $("fileError"); el.textContent = msg || ""; el.hidden = !msg; }
+
+function resetAll() {
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = null; currentFile = null; result = null;
+  $("fileInput").value = "";
+  $("workspace").hidden = true; $("steps").hidden = false;
+  $("apiError").hidden = true; showFileError("");
+}
+
+function clearResults() {
+  result = null;
+  $("results").hidden = true; $("placeholder").hidden = false;
+  $("apiError").hidden = true;
+}
+
+function selectFile(file) {
+  showFileError("");
+  if (!file) return;
+  const ext = "." + file.name.split(".").pop().toLowerCase();
+  if (!ALLOWED.includes(ext)) return showFileError(`"${file.name}" is not a supported file type. Use PDF, PNG, JPG, JPEG or DOCX.`);
+  if (file.size > MAX_BYTES) return showFileError("That file is larger than 10 MB. Upload a smaller image or PDF.");
+  if (file.size === 0) return showFileError("That file is empty.");
+
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  currentFile = file; clearResults();
+  previewUrl = URL.createObjectURL(file);
+
+  const box = $("previewBox");
+  if (IMAGE_EXT.includes(ext)) box.innerHTML = `<img class="preview" alt="Uploaded passport document" src="${previewUrl}">`;
+  else if (ext === ".pdf") box.innerHTML = `<iframe class="preview" title="Uploaded PDF preview" src="${previewUrl}"></iframe>`;
+  else box.innerHTML = `<div class="nopreview">Preview is not available for ${esc(ext.slice(1).toUpperCase())} files.</div>`;
+
+  $("fileMeta").textContent = `${file.name} · ${Math.max(1, Math.round(file.size / 1024))} KB`;
+  $("workspace").hidden = false; $("steps").hidden = true;
+}
+
+// ---------- API call ----------
+async function extract() {
+  if (!currentFile) return;
+  const btn = $("extractBtn");
+  btn.disabled = true; btn.textContent = "Reading the document…";
+  $("apiError").hidden = true;
+  try {
+    const form = new FormData();
+    form.append("file", currentFile);
+    const res = await fetch("/api/extract", { method: "POST", body: form });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const detail = typeof body.detail === "string" ? body.detail : "The server could not accept this request.";
+      throw new Error(detail);
+    }
+    result = body;
+    renderResults();
+  } catch (err) {
+    const msg = err instanceof TypeError ? "Could not reach the server. Check your connection and try again." : err.message;
+    const el = $("apiError");
+    el.textContent = `We couldn't process this document. ${msg}`;
+    el.hidden = false;
+  } finally {
+    btn.disabled = false; btn.textContent = "Extract passport information";
+  }
+}
+
+// ---------- Rendering ----------
+function selectTab(name) {
+  document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-selected", String(t.dataset.tab === name)));
+  ["data", "checks", "mrz", "export"].forEach(n => { $("tab-" + n).hidden = n !== name; });
+}
+
+function renderResults() {
+  if (!result) return;
+  const data = result.passport_data || {};
+  const fv = result.field_validation || {};
+  const mrz = result.mrz_data || {};
+  const cmp = result.mrz_comparison || {};
+  const mask = $("maskToggle").checked;
+  const checks = collectChecks(result);
+
+  $("placeholder").hidden = true; $("results").hidden = false;
+
+  const [kind, title, text] = buildVerdict(result);
+  $("verdict").innerHTML = `<div class="verdict ${kind}"><b>${esc(title)}</b><span>${esc(text)}</span></div>`;
+
+  const found = ALL_FIELDS.filter(([k]) => data[k] !== null && data[k] !== undefined && data[k] !== "").length;
+  const passed = checks.filter(c => c[1]).length;
+  $("metrics").innerHTML =
+    `<div class="metric"><small>Fields found</small><strong>${found} of ${ALL_FIELDS.length}</strong></div>` +
+    `<div class="metric"><small>Checks passed</small><strong>${passed} of ${checks.length}</strong></div>` +
+    `<div class="metric"><small>Processing time</small><strong>${Number(result.processing_time || 0).toFixed(1)} s</strong></div>`;
+
+  // Extracted data
+  const errorText = (fv.errors || []).map(e => String(e).toLowerCase()).join(" ");
+  let html = "";
+  FIELD_GROUPS.forEach(([group, items]) => {
+    html += `<div class="group-title">${group}</div><div class="grid2">`;
+    items.forEach(([key, text]) => {
+      const value = data[key];
+      const flagged = !!value && (errorText.includes(key) || errorText.includes(key.replace(/_/g, " ")));
+      let chip = key === "date_of_expiry" && value ? expiryStatus(value) : null;
+      if (flagged) chip = ["Check this value", "warn"];
+      html += fieldCard(text, value, mask && SENSITIVE.includes(key), flagged, chip);
+    });
+    html += `</div>`;
+  });
+  if (found === 0) html += `<div class="error">No passport information was extracted from this document.</div>`;
+  $("tab-data").innerHTML = html;
+
+  // Checks
+  let c = `<ul class="checks">${checks.map(([l, ok]) => `<li>${ok ? "✅" : "❌"} ${esc(l)}</li>`).join("")}</ul>`;
+  if ((fv.errors || []).length) c += `<div class="group-title">Field validation issues</div><ul>${fv.errors.map(e => `<li>${esc(e)}</li>`).join("")}</ul>`;
+  if (mrz.mrz_found) c += `<div class="group-title">Passport and MRZ comparison</div>`;
+  if (cmp.compared) {
+    c += `<p>${cmp.valid ? "✅ Extracted passport fields match the MRZ." : "⚠️ Differences were found between the passport fields and the MRZ."}</p>`;
+    const rows = mismatchRows(cmp.mismatches);
+    if (rows.length) {
+      const cols = [...new Set(rows.flatMap(r => Object.keys(r)))];
+      c += `<table><thead><tr>${cols.map(k => `<th>${esc(k)}</th>`).join("")}</tr></thead><tbody>` +
+           rows.map(r => `<tr>${cols.map(k => `<td>${esc(r[k] ?? "")}</td>`).join("")}</tr>`).join("") + `</tbody></table>`;
+    }
+  } else if (mrz.mrz_found) c += `<p>Passport and MRZ comparison was not available.</p>`;
+  $("tab-checks").innerHTML = c;
+
+  // MRZ
+  let m = "";
+  if (mrz.mrz_found) {
+    const lines = getMrzLines(mrz);
+    m += lines ? `<p class="note">Machine-readable zone as read from the document</p><pre class="mrz">${esc(lines.join("\n"))}</pre>` : `<p>✅ MRZ detected.</p>`;
+  } else {
+    m += `<p class="note">No MRZ data for this document.</p>`;
+  }
+  m += `<details><summary>Raw MRZ data</summary><pre>${esc(JSON.stringify(mrz, null, 2))}</pre></details>`;
+  $("tab-mrz").innerHTML = m;
+
+  // Export
+  $("tab-export").innerHTML =
+    `<p class="note">Downloads contain the full, unmasked values, even when masking is on.</p>` +
+    `<div class="actions"><button id="dlJson">Download JSON</button><button id="dlCsv">Download CSV</button></div>` +
+    `<details><summary>Preview JSON</summary><pre>${esc(JSON.stringify(result, null, 2))}</pre></details>`;
+  $("dlJson").onclick = () => download("passport_extracted_data.json", "application/json", JSON.stringify(result, null, 4));
+  $("dlCsv").onclick = () => download("passport_extracted_data.csv", "text/csv", toCsv(data));
+}
+
+// ---------- Events ----------
+$("fileInput").addEventListener("change", e => selectFile(e.target.files[0]));
+$("extractBtn").addEventListener("click", extract);
+$("resetBtn").addEventListener("click", resetAll);
+$("maskToggle").addEventListener("change", renderResults);
+document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => selectTab(t.dataset.tab)));
+
+const drop = $("drop");
+["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => selectFile(e.dataTransfer.files[0]));
+</script>
+</body>
+</html>
